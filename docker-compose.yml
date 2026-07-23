@@ -1,0 +1,88 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: docker.io/postgres:15-alpine
+    container_name: postgres
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          # cpus: '0.50'
+          memory: 256M    # Maximum RAM usage
+    environment:
+      POSTGRES_USER: zabbix # Change user/pw and any sensitive info
+      POSTGRES_PASSWORD: zabbixpass
+      POSTGRES_DB: zabbix
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  zabbix-server:
+    image: docker.io/zabbix/zabbix-server-pgsql:latest
+    container_name: zabbix-server
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          # cpus: '0.50'
+          memory: 384M
+    cap_add:
+      - NET_RAW
+    depends_on:
+      - postgres
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: zabbixpass
+      POSTGRES_DB: zabbix
+      ZBX_STARTSNMPTRAPPER: "1"
+      ZBX_STARTPOLLERS: 20
+      ZBX_STARTSNMPPOLLERS: 20
+      ZBX_CACHESIZE: 256M
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:10050:10050" # local only access or if using reverse proxy
+      - "127.0.0.1:10051:10051"
+    volumes:
+      - zabbix_snmptraps:/var/lib/zabbix/snmptraps:ro
+
+  zabbix-snmptraps:
+    image: docker.io/zabbix/zabbix-snmptraps:alpine-latest
+    container_name: zabbix-snmptraps
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          # cpus: '0.50'
+          memory: 256M
+    ports:
+      - "162:1162/udp" # Maps host UDP port 162 to the container
+    volumes:
+      - zabbix_snmptraps:/var/lib/zabbix/snmptraps:rw
+
+  zabbix-web:
+    image: docker.io/zabbix/zabbix-web-nginx-pgsql:latest
+    container_name: zabbix-web
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          # cpus: '0.50'
+          memory: 512M
+    depends_on:
+      - zabbix-server
+      - postgres
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: zabbixpass
+      POSTGRES_DB: zabbix
+      ZBX_SERVER_HOST: zabbix-server
+      PHP_TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:8180:8080"
+
+volumes:
+  postgres_data:
+  zabbix_snmptraps:
