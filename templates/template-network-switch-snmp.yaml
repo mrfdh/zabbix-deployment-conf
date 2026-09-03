@@ -1,0 +1,64 @@
+zabbix_export:
+  version: '6.4'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: 'Templates/Network devices'
+  templates:
+    - uuid: a85d033994784a0c8b3552093551a8d1
+      template: 'Custom Network Switch by SNMP'
+      name: 'Custom Network Switch by SNMP'
+      description: |
+        Production template for monitoring L2/L3 Network Switches (MikroTik, Cisco, EdgeSwitch).
+        Captures CPU utilization, chassis temperature, hardware uptime, and high-speed SFP+ interface traffic.
+      groups:
+        - name: 'Templates/Network devices'
+      items:
+        - uuid: b1e5f86f3458428198fbb94e9f782341
+          name: 'Device Uptime'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.3.0
+          key: system.uptime[sysUpTime.0]
+          delay: 60s
+          units: uptime
+          value_type: UPTIME
+          description: 'The time since the network management portion of the system was last re-initialized.'
+          triggers:
+            - uuid: e273bcde654b42c191a823f669a71db2
+              expression: 'last(/Custom Network Switch by SNMP/system.uptime[sysUpTime.0])<10m'
+              name: 'Device was recently rebooted'
+              priority: WARNING
+              description: 'The switch has rebooted within the last 10 minutes.'
+
+        - uuid: c908b87a123447918a24bcde59123456
+          name: 'CPU Utilization'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.2021.11.11.0
+          key: system.cpu.util
+          delay: 30s
+          units: '%'
+          value_type: FLOAT
+          description: 'Current CPU utilization of the switch processor.'
+          triggers:
+            - uuid: d910c765432147918a24bcde59654321
+              expression: 'min(/Custom Network Switch by SNMP/system.cpu.util,5m)>85'
+              name: 'High CPU utilization (> 85% for 5m)'
+              priority: HIGH
+
+        - uuid: f123a456789047918a24bcde59789012
+          name: 'Chassis Temperature'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.14988.1.1.3.10.0
+          key: sensor.temp.chassis
+          delay: 60s
+          units: '°C'
+          value_type: FLOAT
+          description: 'Mainboard or CPU temperature sensor.'
+          triggers:
+            - uuid: a321f654987047918a24bcde59098765
+              expression: 'last(/Custom Network Switch by SNMP/sensor.temp.chassis)>65'
+              name: 'Chassis temperature high (> 65°C)'
+              priority: WARNING
+            - uuid: a321f654987047918a24bcde59098766
+              expression: 'last(/Custom Network Switch by SNMP/sensor.temp.chassis)>75'
+              name: 'Chassis temperature critical (> 75°C)'
+              priority: DISASTER

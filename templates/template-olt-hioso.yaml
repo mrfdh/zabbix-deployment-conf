@@ -1,0 +1,78 @@
+zabbix_export:
+  version: '7.4'
+  hosts:
+    - host: '<NAME> - OLT Hioso'
+      name: '<NAME> - OLT Hioso'
+      monitored_by: PROXY # Change / Delete if host is used for monitoring directly
+      proxy:
+        name: proxy-1
+      templates:
+        - name: 'Simple Monitoring Hioso OLT with SNMP'
+      interfaces:
+        - type: SNMP
+          ip: <DEVICE IP>
+          port: 'SNMP_PORT'
+          details:
+            version: SNMPV3 # Most Hioso OLT Support SNMPv3
+            securityname: v3read # Default Auth Change for Better Security
+            securitylevel: AUTHPRIV
+            authprotocol: SHA1
+            authpassphrase: v3read2017
+            privprotocol: AES128
+            privpassphrase: v3read2017
+          interface_ref: if1
+      discovery_rules:
+        - name: 'Discover ONUs - PON 1'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#ONUNAME}, .1.3.6.1.4.1.25355.3.2.6.3.2.1.37.1.1]'
+          key: onu.discovery.pon1
+          delay: 1h
+          enabled_lifetime_type: DISABLE_AFTER # change if you want it to automatically rediscover
+          enabled_lifetime: 2h
+          interface_ref: if1
+          item_prototypes:
+            - name: 'ONU {#ONUNAME} - RX Power'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25355.3.2.6.14.2.1.8.1.1.{#SNMPINDEX}'
+              key: 'onu.rx.power[pon1,{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: dBm
+              preprocessing:
+                - type: CHECK_NOT_SUPPORTED
+                  parameters:
+                    - '-1'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '-999'
+              interface_ref: if1
+            - name: 'ONU {#ONUNAME} - Status'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25355.3.2.6.3.2.1.39.1.1.{#SNMPINDEX}'
+              key: 'onu.status[pon1,{#SNMPINDEX}]'
+              interface_ref: if1
+        - name: 'Discover ONUs - PON 2'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#ONUNAME}, .1.3.6.1.4.1.25355.3.2.6.3.2.1.37.1.2]'
+          key: onu.discovery.pon2
+          delay: 1h
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 2h
+          interface_ref: if1
+          item_prototypes:
+            - name: '0/2 {#ONUNAME} - RX Power'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25355.3.2.6.14.2.1.8.1.2.{#SNMPINDEX}'
+              key: 'onu.rx.power[pon2,{#SNMPINDEX}]'
+              value_type: FLOAT
+              units: dBm
+              preprocessing:
+                - type: CHECK_NOT_SUPPORTED
+                  parameters:
+                    - '-1'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '-999'
+              interface_ref: if1
+            - name: '0/2 {#ONUNAME} - Status'
+              type: SNMP_AGENT
+              snmp_oid: '.1.3.6.1.4.1.25355.3.2.6.3.2.1.39.1.2.{#SNMPINDEX}'
+              key: 'onu.status[pon2,{#SNMPINDEX}]'
+              interface_ref: if1

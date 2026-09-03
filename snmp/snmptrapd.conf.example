@@ -1,0 +1,16 @@
+# ==============================================================================
+# Example snmptrapd configuration for Zabbix SNMP Trapper
+# Location inside container: /etc/snmp/snmptrapd.conf
+# ==============================================================================
+
+# Accept SNMPv1 and SNMPv2c traps with community 'public'
+# In production, replace 'public' with your private community string or use SNMPv3
+authCommunity log,execute,net public
+
+# Optional: SNMPv3 User Configuration (more secure)
+# createUser -e 0x8000000001020304 nocuser SHA authpass123 AES privpass123
+# authUser log,execute,net nocuser priv
+
+# Disable DNS resolution to avoid latency during high trap volume
+disableAuthorization no
+doNotLogTraps no

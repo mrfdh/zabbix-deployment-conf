@@ -1,0 +1,134 @@
+# Podman / Kubernetes Pod Manifest for Zabbix Monitoring Stack
+# Generated from Podman pod configuration and cleaned for production reusability.
+#
+# Usage with Podman:
+#   podman play kube deployments/podman-kube/zabbix-pod.yml
+#
+# Usage with Kubernetes:
+#   kubectl apply -f deployments/podman-kube/zabbix-pod.yml
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: zabbix-monitoring-stack
+  name: zabbix-server-pod
+spec:
+  containers:
+    # 1. PostgreSQL Database Backend
+    - name: postgres
+      image: docker.io/library/postgres:15-alpine
+      args:
+        - postgres
+      env:
+        - name: POSTGRES_DB
+          value: zabbix
+        - name: POSTGRES_USER
+          value: zabbix
+        - name: POSTGRES_PASSWORD
+          value: zabbixpass
+        - name: TZ
+          value: Asia/Jakarta
+      resources:
+        limits:
+          memory: 256Mi
+      volumeMounts:
+        - mountPath: /var/lib/postgresql/data
+          name: postgres-data-pvc
+
+    # 2. Zabbix SNMP Trapper Daemon
+    - name: zabbix-snmptraps
+      image: docker.io/zabbix/zabbix-snmptraps:alpine-latest
+      ports:
+        - containerPort: 1162
+          hostPort: 162
+          protocol: UDP
+      resources:
+        limits:
+          memory: 256Mi
+      securityContext:
+        runAsNonRoot: true
+      volumeMounts:
+        - mountPath: /var/lib/zabbix/snmptraps
+          name: zabbix-snmptraps-pvc
+
+    # 3. Zabbix Server Core (SNMP Polling & Evaluation Engine)
+    - name: zabbix-server
+      image: docker.io/zabbix/zabbix-server-pgsql:latest
+      args:
+        - /usr/sbin/zabbix_server
+        - --foreground
+        - -c
+        - /etc/zabbix/zabbix_server.conf
+      env:
+        - name: DB_SERVER_HOST
+          value: 127.0.0.1
+        - name: POSTGRES_DB
+          value: zabbix
+        - name: POSTGRES_USER
+          value: zabbix
+        - name: POSTGRES_PASSWORD
+          value: zabbixpass
+        - name: ZBX_STARTSNMPTRAPPER
+          value: "1"
+        - name: ZBX_STARTPOLLERS
+          value: "20"
+        - name: ZBX_STARTSNMPPOLLERS
+          value: "20"
+        - name: ZBX_CACHESIZE
+          value: 256M
+        - name: TZ
+          value: Asia/Jakarta
+      ports:
+        - containerPort: 10050
+          hostIP: 127.0.0.1
+          hostPort: 10050
+        - containerPort: 10051
+          hostIP: 127.0.0.1
+          hostPort: 10051
+      resources:
+        limits:
+          memory: 384Mi
+      securityContext:
+        capabilities:
+          add:
+            - CAP_NET_RAW
+        runAsNonRoot: true
+      volumeMounts:
+        - mountPath: /var/lib/zabbix/snmptraps
+          name: zabbix-snmptraps-pvc
+          readOnly: true
+
+    # 4. Zabbix Web UI (Nginx + PHP-FPM)
+    - name: zabbix-web
+      image: docker.io/zabbix/zabbix-web-nginx-pgsql:latest
+      env:
+        - name: DB_SERVER_HOST
+          value: 127.0.0.1
+        - name: POSTGRES_DB
+          value: zabbix
+        - name: POSTGRES_USER
+          value: zabbix
+        - name: POSTGRES_PASSWORD
+          value: zabbixpass
+        - name: ZBX_SERVER_HOST
+          value: 127.0.0.1
+        - name: PHP_TZ
+          value: Asia/Jakarta
+      ports:
+        - containerPort: 8080
+          hostIP: 127.0.0.1
+          hostPort: 8180
+      resources:
+        limits:
+          memory: 512Mi
+      securityContext:
+        runAsNonRoot: true
+
+  volumes:
+    - name: postgres-data-pvc
+      persistentVolumeClaim:
+        claimName: zabbix-postgres-data
+    - name: zabbix-snmptraps-pvc
+      persistentVolumeClaim:
+        claimName: zabbix-snmptraps-data
